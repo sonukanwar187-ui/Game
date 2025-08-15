@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ludo Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 800px;
+        }
+
+        canvas {
+            border: 2px solid #333;
+            border-radius: 15px;
+            background-color: #fff;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .button-roll-dice {
+            background-color: #4a90e2;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+            background-image: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);
+        }
+        .button-roll-dice:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+        .button-roll-dice:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .dice-display {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #333;
+            min-width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #eee;
+            border-radius: 10px;
+            border: 2px solid #ccc;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
+            animation: bounce 0.5s ease-out;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .info {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #555;
+            text-align: center;
+        }
+
+        .message-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.3);
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .modal-message {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4a90e2;
+            margin-bottom: 20px;
+        }
+
+        .modal-close-button {
+            background-color: #f56565;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+        }
+
+        .modal-close-button:hover {
+            background-color: #e53e3e;
+        }
+        
+        /* Responsive styles */
+        @media (max-width: 768px) {
+            .game-container {
+                width: 95%;
+                padding: 10px;
+            }
+            canvas {
+                width: 100%;
+                height: auto;
+            }
+            .controls {
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 10px;
+            }
+            .button-roll-dice {
+                font-size: 1rem;
+                padding: 10px 20px;
+            }
+            .dice-display {
+                font-size: 2rem;
+                min-width: 40px;
+                height: 40px;
+            }
+            .info {
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="ludoCanvas" width="600" height="600"></canvas>
+        <div class="controls">
+            <button id="rollDiceBtn" class="button-roll-dice">Roll Dice</button>
+            <div id="diceDisplay" class="dice-display"></div>
+            <div id="gameInfo" class="info">Player Red's Turn</div>
+        </div>
+    </div>
+    
+    <div id="messageModal" class="message-modal">
+        <div class="modal-content">
+            <p id="modalMessage" class="modal-message">Game Over!</p>
+            <button id="modalCloseBtn" class="modal-close-button">Restart</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Canvas and Context Setup ---
+        const canvas = document.getElementById('ludoCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 15;
+        const cellSize = canvas.width / gridSize;
+        
+        // --- UI Elements ---
+        const rollDiceBtn = document.getElementById('rollDiceBtn');
+        const diceDisplay = document.getElementById('diceDisplay');
+        const gameInfo = document.getElementById('gameInfo');
+        const messageModal = document.getElementById('messageModal');
+        const modalMessage = document.getElementById('modalMessage');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        
+        // --- Game State ---
+        let currentPlayerIndex = 0;
+        let diceValue = 0;
+        let isRolling = false;
+        let piecesToMove = [];
+        let gameActive = true;
+
+        const players = [
+            { id: 0, color: 'red', startPos: 0, homeBase: [[1, 1], [1, 3], [3, 1], [3, 3]], piecePositions: [{ x: 1, y: 1 }, { x: 1, y: 3 }, { x: 3, y: 1 }, { x: 3, y: 3 }], finishedPieces: 0 },
+            { id: 1, color: 'blue', startPos: 13, homeBase: [[1, 11], [1, 13], [3, 11], [3, 13]], piecePositions: [{ x: 1, y: 11 }, { x: 1, y: 13 }, { x: 3, y: 11 }, { x: 3, y: 13 }], finishedPieces: 0 },
+            { id: 2, color: 'yellow', startPos: 26, homeBase: [[11, 1], [11, 3], [13, 1], [13, 3]], piecePositions: [{ x: 11, y: 1 }, { x: 11, y: 3 }, { x: 13, y: 1 }, { x: 13, y: 3 }], finishedPieces: 0 },
+            { id: 3, color: 'green', startPos: 39, homeBase: [[11, 11], [11, 13], [13, 11], [13, 13]], piecePositions: [{ x: 11, y: 11 }, { x: 11, y: 13 }, { x: 13, y: 11 }, { x: 13, y: 13 }], finishedPieces: 0 },
+        ];
+
+        // The main path of the board
+        const path = [
+            // Red's path
+            {x: 6, y: 1}, {x: 6, y: 2}, {x: 6, y: 3}, {x: 6, y: 4}, {x: 6, y: 5},
+            {x: 5, y: 6}, {x: 4, y: 6}, {x: 3, y: 6}, {x: 2, y: 6}, {x: 1, y: 6},
+            {x: 0, y: 7},
+            {x: 1, y: 8}, {x: 2, y: 8}, {x: 3, y: 8}, {x: 4, y: 8}, {x: 5, y: 8},
+            {x: 6, y: 9}, {x: 6, y: 10}, {x: 6, y: 11}, {x: 6, y: 12}, {x: 6, y: 13},
+            {x: 7, y: 14},
+            {x: 8, y: 13}, {x: 8, y: 12}, {x: 8, y: 11}, {x: 8, y: 10}, {x: 8, y: 9},
+            {x: 9, y: 8}, {x: 10, y: 8}, {x: 11, y: 8}, {x: 12, y: 8}, {x: 13, y: 8},
+            {x: 14, y: 7},
+            {x: 13, y: 6}, {x: 12, y: 6}, {x: 11, y: 6}, {x: 10, y: 6}, {x: 9, y: 6},
+            {x: 8, y: 5}, {x: 8, y: 4}, {x: 8, y: 3}, {x: 8, y: 2}, {x: 8, y: 1},
+            {x: 7, y: 0}
+        ];
+
+        // The safe spots on the board (marked with a star)
+        const safeSpots = [
+            path[1], path[9], path[14], path[22], path[27], path[35], path[40], path[48]
+        ];
+
+        // The finish path for each player
+        const finishPath = [
+            // Red
+            [{x: 7, y: 1}, {x: 7, y: 2}, {x: 7, y: 3}, {x: 7, y: 4}, {x: 7, y: 5}],
+            // Blue
+            [{x: 1, y: 7}, {x: 2, y: 7}, {x: 3, y: 7}, {x: 4, y: 7}, {x: 5, y: 7}],
+            // Yellow
+            [{x: 7, y: 13}, {x: 7, y: 12}, {x: 7, y: 11}, {x: 7, y: 10}, {x: 7, y: 9}],
+            // Green
+            [{x: 13, y: 7}, {x: 12, y: 7}, {x: 11, y: 7}, {x: 10, y: 7}, {x: 9, y: 7}]
+        ];
+        
+        // --- Drawing Functions ---
+        function drawBoard() {
+            // Draw a background rectangle for the board
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+            // Draw player home bases and paths
+            drawHomeBase(0, 'red', '#ff4d4d');
+            drawHomeBase(1, 'blue', '#4d4dff');
+            drawHomeBase(2, 'yellow', '#ffff4d');
+            drawHomeBase(3, 'green', '#4dff4d');
+        
+            // Draw the main path and home path cells
+            drawMainPath();
+            drawFinishPath();
+            drawCenter();
+        }
+
+        function drawHomeBase(playerIndex, color, bgColor) {
+            ctx.fillStyle = bgColor;
+            const x = (playerIndex === 0 || playerIndex === 2) ? 0 : 9 * cellSize;
+            const y = (playerIndex === 0 || playerIndex === 1) ? 0 : 9 * cellSize;
+            ctx.fillRect(x, y, 6 * cellSize, 6 * cellSize);
+
+            // Draw the inner circle for the player's home
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(
+                x + 3 * cellSize,
+                y + 3 * cellSize,
+                2.5 * cellSize,
+                0,
+                2 * Math.PI
+            );
+            ctx.fill();
+
+            // Draw the piece starting circles inside the home base
+            players[playerIndex].homeBase.forEach(([cx, cy]) => {
+                const homePieceX = cx * cellSize + cellSize / 2;
+                const homePieceY = cy * cellSize + cellSize / 2;
+                ctx.beginPath();
+                ctx.arc(homePieceX, homePieceY, cellSize * 0.4, 0, 2 * Math.PI);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.fill();
+                ctx.strokeStyle = '#333';
+                ctx.stroke();
+            });
+        }
+        
+        function drawMainPath() {
+            // Draw the path cells
+            ctx.lineWidth = 1;
+            path.forEach(cell => {
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+                ctx.strokeStyle = '#333';
+                ctx.strokeRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+            });
+
+            // Draw safe spots with a star
+            ctx.fillStyle = 'gold';
+            safeSpots.forEach(cell => {
+                drawStar(cell.x * cellSize + cellSize / 2, cell.y * cellSize + cellSize / 2, cellSize * 0.35, 5);
+            });
+        
+            // Draw the starting squares
+            ctx.fillStyle = players[0].color;
+            ctx.fillRect(6 * cellSize, 1 * cellSize, cellSize, cellSize); // Red start
+            ctx.fillStyle = players[1].color;
+            ctx.fillRect(1 * cellSize, 8 * cellSize, cellSize, cellSize); // Blue start
+            ctx.fillStyle = players[2].color;
+            ctx.fillRect(8 * cellSize, 13 * cellSize, cellSize, cellSize); // Yellow start
+            ctx.fillStyle = players[3].color;
+            ctx.fillRect(13 * cellSize, 6 * cellSize, cellSize, cellSize); // Green start
+        }
+
+        function drawFinishPath() {
+            ctx.lineWidth = 1;
+            // Red finish path
+            finishPath[0].forEach(cell => {
+                ctx.fillStyle = '#ffcccc';
+                ctx.fillRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+                ctx.strokeStyle = players[0].color;
+                ctx.strokeRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+            });
+            // Blue finish path
+            finishPath[1].forEach(cell => {
+                ctx.fillStyle = '#ccccff';
+                ctx.fillRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+                ctx.strokeStyle = players[1].color;
+                ctx.strokeRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+            });
+            // Yellow finish path
+            finishPath[2].forEach(cell => {
+                ctx.fillStyle = '#ffffcc';
+                ctx.fillRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+                ctx.strokeStyle = players[2].color;
+                ctx.strokeRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+            });
+            // Green finish path
+            finishPath[3].forEach(cell => {
+                ctx.fillStyle = '#ccffcc';
+                ctx.fillRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+                ctx.strokeStyle = players[3].color;
+                ctx.strokeRect(cell.x * cellSize, cell.y * cellSize, cellSize, cellSize);
+            });
+        }
+
+        function drawCenter() {
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(6 * cellSize, 6 * cellSize, 3 * cellSize, 3 * cellSize);
+            ctx.strokeStyle = '#333';
+            ctx.strokeRect(6 * cellSize, 6 * cellSize, 3 * cellSize, 3 * cellSize);
+
+            // Draw the victory triangles in the center
+            ctx.beginPath();
+            ctx.moveTo(7.5 * cellSize, 6 * cellSize);
+            ctx.lineTo(9 * cellSize, 7.5 * cellSize);
+            ctx.lineTo(6 * cellSize, 7.5 * cellSize);
+            ctx.closePath();
+            ctx.fillStyle = players[0].color;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(6 * cellSize, 7.5 * cellSize);
+            ctx.lineTo(7.5 * cellSize, 9 * cellSize);
+            ctx.lineTo(7.5 * cellSize, 6 * cellSize);
+            ctx.closePath();
+            ctx.fillStyle = players[1].color;
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.moveTo(7.5 * cellSize, 9 * cellSize);
+            ctx.lineTo(9 * cellSize, 7.5 * cellSize);
+            ctx.lineTo(7.5 * cellSize, 6 * cellSize);
+            ctx.closePath();
+            ctx.fillStyle = players[2].color;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(6 * cellSize, 7.5 * cellSize);
+            ctx.lineTo(7.5 * cellSize, 9 * cellSize);
+            ctx.lineTo(9 * cellSize, 7.5 * cellSize);
+            ctx.closePath();
+            ctx.fillStyle = players[3].color;
+            ctx.fill();
+        }
+
+        function drawStar(x, y, size, points) {
+            ctx.beginPath();
+            ctx.moveTo(x, y + size);
+            for (let i = 0; i < points; i++) {
+                ctx.lineTo(
+                    x + Math.sin((i * 2 * Math.PI) / points) * size,
+                    y + Math.cos((i * 2 * Math.PI) / points) * size
+                );
+                ctx.lineTo(
+                    x + Math.sin(((i + 0.5) * 2 * Math.PI) / points) * (size / 2.5),
+                    y + Math.cos(((i + 0.5) * 2 * Math.PI) / points) * (size / 2.5)
+                );
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#000';
+            ctx.stroke();
+        }
+        
+        function drawPieces() {
+            players.forEach(player => {
+                player.piecePositions.forEach(pos => {
+                    const x = pos.x * cellSize + cellSize / 2;
+                    const y = pos.y * cellSize + cellSize / 2;
+                    
+                    // Draw a semi-transparent ring around pieces that can be moved
+                    if (piecesToMove.some(p => p.x === pos.x && p.y === pos.y)) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, cellSize * 0.45, 0, 2 * Math.PI);
+                        ctx.fillStyle = 'rgba(0, 255, 0, 0.5)';
+                        ctx.fill();
+                    }
+
+                    // Draw the main piece circle
+                    ctx.beginPath();
+                    ctx.arc(x, y, cellSize * 0.4, 0, 2 * Math.PI);
+                    ctx.fillStyle = player.color;
+                    ctx.fill();
+                    ctx.strokeStyle = '#333';
+                    ctx.stroke();
+                });
+            });
+        }
+        
+        function drawDice() {
+            // Placeholder for a visual dice, currently just displays the number
+            diceDisplay.textContent = diceValue === 0 ? '' : diceValue;
+        }
+        
+        function draw() {
+            drawBoard();
+            drawPieces();
+            drawDice();
+        }
+        
+        // --- Game Logic Functions ---
+        function rollDice() {
+            if (isRolling || !gameActive) return;
+            isRolling = true;
+            rollDiceBtn.disabled = true;
+
+            const rollAnimation = setInterval(() => {
+                diceValue = Math.floor(Math.random() * 6) + 1;
+                drawDice();
+            }, 100);
+
+            setTimeout(() => {
+                clearInterval(rollAnimation);
+                isRolling = false;
+                
+                // Get the pieces that can be moved
+                piecesToMove = getMovablePieces();
+                
+                if (piecesToMove.length > 0) {
+                    gameInfo.textContent = `Player ${players[currentPlayerIndex].color.toUpperCase()}'s Turn - Roll: ${diceValue}. Select a piece to move.`;
+                } else {
+                    gameInfo.textContent = `Player ${players[currentPlayerIndex].color.toUpperCase()}'s Turn - No moves available.`;
+                    // If no moves are possible, automatically switch to the next player
+                    setTimeout(nextTurn, 1000);
+                }
+                rollDiceBtn.disabled = false;
+            }, 1000);
+        }
+
+        function getMovablePieces() {
+            const currentPlayer = players[currentPlayerIndex];
+            const movable = [];
+            
+            currentPlayer.piecePositions.forEach((pos, index) => {
+                // Check if the piece is in the home base
+                if (currentPlayer.homeBase.some(h => h[0] === pos.x && h[1] === pos.y)) {
+                    if (diceValue === 6) {
+                        movable.push(pos);
+                    }
+                } else {
+                    // Piece is on the main path or finish path
+                    movable.push(pos);
+                }
+            });
+            return movable;
+        }
+
+        function handlePieceClick(event) {
+            if (diceValue === 0 || piecesToMove.length === 0 || !gameActive) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            
+            const cellX = Math.floor(x / cellSize);
+            const cellY = Math.floor(y / cellSize);
+            
+            // Check if a player's piece was clicked
+            const clickedPieceIndex = players[currentPlayerIndex].piecePositions.findIndex(pos => 
+                pos.x === cellX && pos.y === cellY
+            );
+            
+            if (clickedPieceIndex !== -1 && piecesToMove.some(p => p.x === cellX && p.y === cellY)) {
+                movePiece(clickedPieceIndex);
+            } else {
+                // Ignore clicks on other pieces or empty cells
+                return;
+            }
+        }
+        
+        function movePiece(pieceIndex) {
+            const currentPlayer = players[currentPlayerIndex];
+            const currentPiecePos = currentPlayer.piecePositions[pieceIndex];
+            let newPos;
+            
+            // Check if the piece is in the home base
+            if (currentPlayer.homeBase.some(h => h[0] === currentPiecePos.x && h[1] === currentPiecePos.y)) {
+                if (diceValue === 6) {
+                    // Move the piece to the starting position
+                    newPos = path[currentPlayer.startPos];
+                    currentPlayer.piecePositions[pieceIndex] = { x: newPos.x, y: newPos.y };
+                    checkAndCapture(currentPlayer.id, newPos);
+                    nextTurn(); // Get another turn for rolling a 6
+                }
+            } else {
+                // Piece is on the path, calculate new position
+                let currentPathIndex = path.findIndex(p => p.x === currentPiecePos.x && p.y === currentPiecePos.y);
+                
+                // If the piece is on its final path, handle movement there
+                const finalPathIndex = finishPath[currentPlayer.id].findIndex(p => p.x === currentPiecePos.x && p.y === currentPiecePos.y);
+
+                if (finalPathIndex !== -1) {
+                    // Move on the final path
+                    const newFinalIndex = finalPathIndex + diceValue;
+                    if (newFinalIndex < finishPath[currentPlayer.id].length) {
+                        newPos = finishPath[currentPlayer.id][newFinalIndex];
+                        currentPlayer.piecePositions[pieceIndex] = { x: newPos.x, y: newPos.y };
+                    } else if (newFinalIndex === finishPath[currentPlayer.id].length) {
+                        // Piece reached the end
+                        currentPlayer.finishedPieces++;
+                        currentPlayer.piecePositions[pieceIndex] = {x: 7.5, y: 7.5}; // Move off the board to the center
+                    }
+                } else {
+                    // Move on the main path
+                    const newPathIndex = (currentPathIndex + diceValue) % path.length;
+                    
+                    // Check if a piece is about to enter its finish path
+                    const nextPathPos = path[newPathIndex];
+                    if (isEnteringFinishPath(currentPlayer, currentPathIndex, diceValue)) {
+                        const remainingSteps = diceValue - (path.length - currentPlayer.startPos + currentPathIndex);
+                        newPos = finishPath[currentPlayer.id][remainingSteps];
+                        currentPlayer.piecePositions[pieceIndex] = { x: newPos.x, y: newPos.y };
+                    } else {
+                        newPos = path[newPathIndex];
+                        currentPlayer.piecePositions[pieceIndex] = { x: newPos.x, y: newPos.y };
+                        checkAndCapture(currentPlayer.id, newPos);
+                    }
+                }
+
+                // Check for win condition
+                if (currentPlayer.finishedPieces === 4) {
+                    endGame(currentPlayer.color);
+                }
+
+                // Check if the player rolled a 6 for another turn, otherwise move to the next player
+                if (diceValue !== 6) {
+                    nextTurn();
+                } else {
+                    gameInfo.textContent = `Player ${currentPlayer.color.toUpperCase()}'s Turn - Rolled a 6! Roll again.`;
+                    diceValue = 0;
+                }
+            }
+            
+            piecesToMove = []; // Clear movable pieces after a move
+            draw();
+        }
+
+        function isEnteringFinishPath(player, currentPathIndex, dice) {
+            const startOfFinishPath = player.startPos;
+            const distanceToEndOfMainPath = (path.length - currentPathIndex + startOfFinishPath) % path.length;
+            return dice > distanceToEndOfMainPath;
+        }
+
+        function checkAndCapture(currentPlayerId, pos) {
+            // Do not capture on safe spots
+            if (safeSpots.some(s => s.x === pos.x && s.y === pos.y)) {
+                return;
+            }
+
+            players.forEach(player => {
+                if (player.id === currentPlayerId) return; // Don't capture your own piece
+                
+                player.piecePositions.forEach((piecePos, pieceIndex) => {
+                    if (piecePos.x === pos.x && piecePos.y === pos.y) {
+                        // Capture the piece and send it back to home base
+                        const homePos = player.homeBase.find(([hx, hy]) => 
+                            !player.piecePositions.some(p => p.x === hx && p.y === hy)
+                        );
+                        if (homePos) {
+                            player.piecePositions[pieceIndex] = { x: homePos[0], y: homePos[1] };
+                        }
+                    }
+                });
+            });
+        }
+        
+        function nextTurn() {
+            diceValue = 0;
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+            gameInfo.textContent = `Player ${players[currentPlayerIndex].color.toUpperCase()}'s Turn`;
+            draw();
+        }
+
+        function endGame(winnerColor) {
+            gameActive = false;
+            modalMessage.textContent = `${winnerColor.toUpperCase()} Player Wins!`;
+            messageModal.style.display = 'flex';
+        }
+
+        function restartGame() {
+            currentPlayerIndex = 0;
+            diceValue = 0;
+            gameActive = true;
+            piecesToMove = [];
+            
+            // Reset all pieces to their home bases
+            players.forEach((player, playerIndex) => {
+                player.finishedPieces = 0;
+                player.piecePositions = player.homeBase.map(([x, y]) => ({x, y}));
+            });
+            
+            gameInfo.textContent = `Player ${players[currentPlayerIndex].color.toUpperCase()}'s Turn`;
+            messageModal.style.display = 'none';
+            draw();
+        }
+        
+        // --- Event Listeners ---
+        rollDiceBtn.addEventListener('click', rollDice);
+        canvas.addEventListener('click', handlePieceClick);
+        modalCloseBtn.addEventListener('click', restartGame);
+
+        // --- Initial Call ---
+        window.onload = function() {
+            draw();
+        };
+
+        // --- Responsive canvas resize ---
+        window.addEventListener('resize', () => {
+            const size = Math.min(window.innerWidth - 40, window.innerHeight - 200, 600);
+            canvas.width = size;
+            canvas.height = size;
+            cellSize = canvas.width / gridSize;
+            draw();
+        });
+    </script>
+</body>
+</html>
